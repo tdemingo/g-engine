@@ -14,7 +14,7 @@ void Camara2D::setPosition(glm::vec2 pos)
     m_viewProj = m_proj * m_view;
 }
 
-glm::vec2 Camara2D::getPosition()
+glm::vec2 Camara2D::getPosition() const
 {
     return m_pos;
 }

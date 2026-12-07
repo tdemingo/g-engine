@@ -1,3 +1,0 @@
-C:/Users/Tomi/Documents/Programacion/C++/g-engine/build/CMakeFiles/main.dir
-C:/Users/Tomi/Documents/Programacion/C++/g-engine/build/CMakeFiles/edit_cache.dir
-C:/Users/Tomi/Documents/Programacion/C++/g-engine/build/CMakeFiles/rebuild_cache.dir

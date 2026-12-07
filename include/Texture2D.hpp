@@ -8,11 +8,9 @@
 class Texture2D
 {
 private:
-    unsigned int m_id;
-    int m_width;
-    int m_height;
-
-    unsigned int LoadTexture(const char* filepath, GLint wrapS = GL_CLAMP_TO_EDGE);
+    unsigned int m_id = 0;
+    int m_width = 0;
+    int m_height = 0;
 public:
     Texture2D(const std::string& path, GLint wrapS = GL_CLAMP_TO_EDGE);
     ~Texture2D();

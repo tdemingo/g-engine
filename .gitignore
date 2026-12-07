@@ -1,3 +1,11 @@
-.cache
-bin
-build
+# IDEs
+.vscode/
+
+# Output
+.cache/
+bin/
+build/
+out/
+
+# CMake
+CMakeUserPresets.json

@@ -51,45 +51,49 @@ void Shader::Unbind() const
 
 void Shader::SetUniform4f(const std::string& name, float v0, float v1, float v2, float v3)
 {
-    int location = glGetUniformLocation(m_RendererID, name.c_str());
-    if (location == -1)
-    {
-        std::cerr << "Aviso: El uniform '" << name << "' no existe o no se esta usando" << std::endl;
-    }
+    int location = GetUniformLocation(name);
     glUniform4f(location, v0, v1, v2, v3);
 }
 
 void Shader::SetUniform2f(const std::string& name, float v0, float v1)
 {
-    int location = glGetUniformLocation(m_RendererID, name.c_str());
-    if (location == -1)
-    {
-        std::cerr << "Aviso: El uniform '" << name << "' no existe o no se esta usando" << std::endl;
-    }
+    int location = GetUniformLocation(name);
     glUniform2f(location, v0, v1);
 }
 
 void Shader::SetUniformMat4f(const std::string& name, const glm::mat4& matrix)
 {
-    int location = glGetUniformLocation(m_RendererID, name.c_str());
-    if (location == -1)
-    {
-        std::cerr << "Aviso: El uniform '" << name << "' no existe o no se esta usando" << std::endl;
-    }
+    int location = GetUniformLocation(name);
     glUniformMatrix4fv(location, 1, GL_FALSE, glm::value_ptr(matrix));
 }
 
 void Shader::SetUniform1i(const std::string& name, const int i)
 {
-    int location = glGetUniformLocation(m_RendererID, name.c_str());
-    if (location == -1)
-    {
-        std::cerr << "Aviso: El uniform '" << name << "' no existe o no se esta usando" << std::endl;
-    }
+    int location = GetUniformLocation(name);
     glUniform1i(location, i);
 }
 
 // Privadas
+
+int Shader::GetUniformLocation(const std::string& name)
+{
+    auto it = m_UniformLocations.find(name);
+
+    if (it != m_UniformLocations.end())
+    {
+        return it->second;
+    }
+
+    int location = glGetUniformLocation(m_RendererID, name.c_str());
+    if(location == -1)
+    {
+        std::cerr << "Aviso: El uniform '" << name << "' no existe o no se esta usando" << std::endl;
+    }
+
+    m_UniformLocations[name] = location;
+
+    return location;
+}
 
 std::string Shader::ReadFile(const std::string& filepath)
 {

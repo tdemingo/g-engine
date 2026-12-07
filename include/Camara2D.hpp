@@ -14,7 +14,7 @@ public:
     ~Camara2D() = default;
 
     void setPosition(glm::vec2 pos);
-    glm::vec2 getPosition();
+    glm::vec2 getPosition() const;
     const glm::mat4& getProjection() const;
     const glm::mat4& getViewProjection() const;
     void setCenter(glm::vec2 center);

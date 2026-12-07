@@ -4,46 +4,34 @@
 #include <glm/glm.hpp>
 #include <stb_image.h>
 #include <vector>
-
 #include "Camara2D.hpp"
+#include "Components.hpp"
+#include "ECS.hpp"
 #include "Physics.hpp"
 #include "Shader.hpp"
 #include "SpriteRenderer.hpp"
 #include "Texture2D.hpp"
 #include "Window.hpp"
 
-struct Block
-{
-    glm::vec2 pos;
-    glm::vec2 size;
-    Texture2D* texture;
-};
-
 int main()
 {
-    Window w;
+    Window w(800, 600, "OpenGL Test");
+    if (!w.isValid()) return 1;
+
+    glClearColor(0.1f, 0.2f, 0.3f, 1.0f);
+
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+
+    Registry reg;
 
     auto basicShader = Shader("assets/shaders/basic.vert", "assets/shaders/basic.frag");
     SpriteRenderer renderer(basicShader);
 
-    Camara2D cam(800.0f, 600.0f);
+    Camara2D cam(w.getWidth(), w.getHeight());
 
-    float posX = 400.0f;
-    float posY = 300.0f;
-    float velY = 0.0f;
     float speed = 300.0f;
-    const float gravity = 1200.0f;
     const float jumpForce = -650.0f;
-    bool isGrounded = false;
-    float facingDirection = 1.0f;
-
-    float coinX = 600.0f;
-    float coinY = 450.0f;
-    bool coinCollected = false;
-
-    double lastFrameTime = 0.0f;
-
-    stbi_set_flip_vertically_on_load(false);
 
     auto bgCloudsTexture    = Texture2D("assets/textures/background_clouds.png", GL_REPEAT);
     auto bgTreesTexture     = Texture2D("assets/textures/background_color_trees.png", GL_REPEAT);
@@ -58,13 +46,26 @@ int main()
     SpriteFrame frameJump  = { 129.0f, 258.0f, 128.0f, 128.0f };
     SpriteFrame frameWalkA = { 258.0f, 258.0f, 128.0f, 128.0f };
     SpriteFrame frameWalkB = { 387.0f, 258.0f, 128.0f, 128.0f };
-    SpriteFrame currentFrame = frameIdle;
 
-    float animTimer = 0.0f;
-    const float animSpeed = 0.15f;
-    int walkStep = 0;
+    Entity player = reg.createEntity();
+    BoxCollider playerCollider = { {64.0f, 76.0f}, {0.0f, 12.0f} };
+    reg.add<Transform>(player, 400.0f, 300.0f, 100.0f, 100.0f);
+    reg.add<Sprite>(player, &characterTexture, frameIdle, true);
+    reg.add<Collider>(player, playerCollider, false);
+    reg.add<RigidBody>(player);
+    reg.add<Animation>(player, frameIdle, frameJump, frameWalkA, frameWalkB);
 
-    std::vector<Block> blocks;
+    Entity coin = reg.createEntity();
+    reg.add<Transform>(coin, 600.0f, 450.0f, 48.0f, 48.0f);
+    reg.add<Sprite>(coin, &coinTexture);
+    reg.add<Collider>(coin, 40.0f, 40.0f, false);
+
+    auto createBlock = [&](float x, float y, Texture2D* tex) {
+        Entity b = reg.createEntity();
+        reg.add<Transform>(b, x, y, 64.0f, 64.0f);
+        reg.add<Sprite>(b, tex);
+        reg.add<Collider>(b, 64.0f, 64.0f, true);
+    };
 
     for(int i = -5; i < 15; i++)
     {
@@ -72,125 +73,98 @@ int main()
         if (i == -5) tex = &blockLeftTexture;
         else if (i == 14) tex = &blockRightTexture;
 
-        blocks.push_back({ {i * 64.0f, 568.0f}, {64.0f, 64.0f}, tex });
+        createBlock(i * 64.0f, 568.0f, tex);
     }
 
-    blocks.push_back({ {256.0f, 504.0f}, {64.0f, 64.0f}, &blockMiddleTexture });
+    createBlock(256.0f, 504.0f, &blockMiddleTexture);
 
-    blocks.push_back({ {448.0f, 350.0f}, {64.0f, 64.0f}, &blockLeftTexture });
-    blocks.push_back({ {512.0f, 350.0f}, {64.0f, 64.0f}, &blockMiddleTexture });
-    blocks.push_back({ {576.0f, 350.0f}, {64.0f, 64.0f}, &blockRightTexture });
+    createBlock(448.0f, 350.0f, &blockLeftTexture);
+    createBlock(512.0f, 350.0f, &blockMiddleTexture);
+    createBlock(576.0f, 350.0f, &blockRightTexture);
 
+    std::vector<AABB> solidBoxes;
+    for (Entity e : reg.view<Collider, Transform>())
+    {
+        auto& col   = reg.get<Collider>(e);
+        auto& trans = reg.get<Transform>(e);
+        if (col.isSolid)
+        {
+            solidBoxes.push_back(col.box.getAABB(trans.pos));
+        }
+    }
+
+    double lastFrameTime = w.getTime();
+    const float MAX_DELTA = 0.05f;
     while(!w.shouldClose())
     {
         double currentFrameTime = w.getTime();
         float deltaTime = (float)(currentFrameTime - lastFrameTime);
         lastFrameTime = currentFrameTime;
+        if (deltaTime > MAX_DELTA)
+            deltaTime = MAX_DELTA;
+
 
         w.pollEvents();
 
         if(w.keyIsPressed(GLFW_KEY_ESCAPE))
             w.setShouldClose(true);
 
+        auto& playerRB = reg.get<RigidBody>(player);
+        auto& playerTrans = reg.get<Transform>(player);
+        auto& playerCol = reg.get<Collider>(player);
+
         float moveX = 0.0f;
         if(w.keyIsPressed(GLFW_KEY_A)) moveX -= 1.0f;
         if(w.keyIsPressed(GLFW_KEY_D)) moveX += 1.0f;
 
-        if (w.keyIsPressed(GLFW_KEY_SPACE) && isGrounded)
+        if (w.keyIsPressed(GLFW_KEY_SPACE) && playerRB.isGrounded)
         {
-            velY = jumpForce;
-            isGrounded = false;
+            playerRB.vel.y = jumpForce;
+            playerRB.isGrounded = false;
         }
 
         glClear(GL_COLOR_BUFFER_BIT);
 
-        glm::vec2 playerHitbox = { 64.0f, 76.0f };
-        glm::vec2 hitboxOffset = { 0.0f, 12.0f };
+        playerRB.vel.x = moveX * speed;
+        playerRB.vel.y += playerRB.gravity * deltaTime;
 
-        posX += moveX * speed * deltaTime;
+        playerRB.isGrounded = Physics::moveAndSlide(playerTrans.pos, playerRB.vel, playerCol.box, solidBoxes, deltaTime);
 
-        for (const auto& block : blocks)
+        if (reg.has<Collider>(coin))
         {
-            glm::vec2 colliderPos = { posX + hitboxOffset.x, posY + hitboxOffset.y };
-            glm::vec2 overlap = Physics::getOverlap({ colliderPos, playerHitbox }, { block.pos, block.size });
+            auto& coinTrans = reg.get<Transform>(coin);
+            auto& coinCol   = reg.get<Collider>(coin);
 
-            if (overlap.x > 0.0f && overlap.y > 0.0f)
+            if (Physics::checkOverlap(playerCol.box.getAABB(playerTrans.pos), coinCol.box.getAABB(coinTrans.pos)))
             {
-                if (moveX > 0.0f)
-                    posX -= overlap.x;
-                else if(moveX < 0.0f)
-                    posX += overlap.x;
-            }
-        }
-
-        velY += gravity * deltaTime;
-        posY += velY * deltaTime;
-
-        for (const auto& block : blocks)
-        {
-            glm::vec2 colliderPos = { posX + hitboxOffset.x, posY + hitboxOffset.y };
-            glm::vec2 overlap = Physics::getOverlap({ colliderPos, playerHitbox }, { block.pos, block.size });
-
-            if (overlap.x > 0.0f && overlap.y > 0.0f)
-            {
-                if (velY > 0.0f)
-                {
-                    posY -= overlap.y;
-                    velY = 0.0f;
-                }
-                else if (velY < 0.0f)
-                {
-                    posY += overlap.y;
-                    velY = 0.0f;
-                }
-            }
-        }
-
-        isGrounded = false;
-        if (velY >= 0.0f)
-        {
-            glm::vec2 feetPos = { posX + hitboxOffset.x, posY + hitboxOffset.y + 1.0f };
-            for (const auto& block : blocks)
-            {
-                if (Physics::checkOverlap({ feetPos, playerHitbox }, { block.pos, block.size }))
-                {
-                    isGrounded = true;
-                    break;
-                }
-            }
-        }
-
-        if (!coinCollected)
-        {
-            glm::vec2 colliderPos = { posX + hitboxOffset.x, posY + hitboxOffset.y };
-            if (Physics::checkOverlap({ colliderPos, playerHitbox }, { {coinX, coinY}, {40.0f, 40.0f} }))
-            {
-                coinCollected = true;
+                reg.destroyEntity(coin);
                 std::cout << "Moneda recogida!" << std::endl;
             }
         }
 
+        auto& playerSprite = reg.get<Sprite>(player);
+        auto& playerAnim   = reg.get<Animation>(player);
         if (moveX != 0.0f)
         {
-            facingDirection = moveX;
-            animTimer += deltaTime;
-            walkStep = (int)(animTimer / animSpeed) % 2;
+            playerSprite.flipX = moveX;
+            playerAnim.timer += deltaTime;
+            playerAnim.walkStep = (int)(playerAnim.timer / playerAnim.speed) % 2;
         }
         else
         {
-            animTimer = 0.0f;
-            walkStep = 0;
+            playerAnim.timer = 0.0f;
+            playerAnim.walkStep = 0;
         }
 
-        if (!isGrounded)
-            currentFrame = frameJump;
+        if (!playerRB.isGrounded)
+            playerSprite.frame = playerAnim.frameJump;
         else if (moveX != 0)
-            currentFrame = (walkStep == 0) ? frameWalkA : frameWalkB;
+            playerSprite.frame = (playerAnim.walkStep == 0) ? playerAnim.frameWalkA : playerAnim.frameWalkB;
         else
-            currentFrame = frameIdle;
+            playerSprite.frame = playerAnim.frameIdle;
 
         // Drawing
-        cam.setCenter({posX, 486.0f});
+        cam.setCenter({playerTrans.pos.x, 486.0f});
         renderer.begin(cam.getProjection());
 
         // Background
@@ -209,20 +183,16 @@ int main()
 
         renderer.begin(cam.getViewProjection());
 
-        // Platforms
-        for (const auto& block : blocks)
+        for(Entity e: reg.view<Sprite, Transform>())
         {
-            renderer.draw(*block.texture, block.pos, block.size);
-        }
+            auto& sprite = reg.get<Sprite>(e);
+            auto& trans = reg.get<Transform>(e);
 
-        // Coin
-        if(!coinCollected)
-        {
-            renderer.draw(coinTexture, {coinX, coinY}, {48.0f, 48.0f});
+            if(sprite.useFrame)
+                renderer.drawFrame(*sprite.texture, sprite.frame, trans.pos, { trans.size.x * sprite.flipX, trans.size.y });
+            else
+                renderer.draw(*sprite.texture, trans.pos, trans.size);
         }
-
-        // Player
-        renderer.drawFrame(characterTexture, currentFrame, {posX, posY}, {100.0f  * facingDirection, 100.0f});
 
         w.swapBuffers();
     }

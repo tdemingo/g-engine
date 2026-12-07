@@ -1,7 +1,7 @@
 #pragma once
 
 #include <glm/glm.hpp>
-#include <cmath>
+#include <vector>
 
 struct AABB
 {
@@ -9,22 +9,27 @@ struct AABB
     glm::vec2 size;
 };
 
+struct BoxCollider
+{
+    glm::vec2 size;
+    glm::vec2 offset = { 0.0f, 0.0f };
+
+    AABB getAABB(glm::vec2 entityPos) const
+    {
+        return { entityPos + offset, size };
+    }
+};
+
 namespace Physics
 {
-    inline glm::vec2 getOverlap(const AABB& a, const AABB& b)
-    {
-        glm::vec2 halfA = a.size / 2.0f;
-        glm::vec2 halfB = b.size / 2.0f;
+    glm::vec2 getOverlap(const AABB& a, const AABB& b);
 
-        float overlapX = (halfA.x + halfB.x) - std::abs(a.pos.x - b.pos.x);
-        float overlapY = (halfA.y + halfB.y) - std::abs(a.pos.y - b.pos.y);
+    bool checkOverlap(const AABB& a, const AABB& b);
 
-        return { overlapX, overlapY };
-    }
-
-    inline bool checkOverlap(const AABB& a, const AABB& b)
-    {
-        glm::vec2 overlap = getOverlap(a, b);
-        return overlap.x > 0.0f && overlap.y > 0.0f;
-    }
+    bool moveAndSlide(
+        glm::vec2& pos,
+        glm::vec2& vel,
+        const BoxCollider& collider,
+        const std::vector<AABB>& solids,
+        float deltaTime);
 }
