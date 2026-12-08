@@ -1,5 +1,6 @@
 #pragma once
 
+#include <limits>
 #include <cassert>
 #include <cstdint>
 #include <utility>
@@ -11,9 +12,10 @@ using Entity = uint32_t;
 template <typename T>
 class ComponentPool
 {
-    std::vector<T>      m_dense;
-    std::vector<Entity> m_denseEntities;
-    std::vector<int>    m_sparse;
+    static constexpr std::size_t TOMBSTONE = std::numeric_limits<std::size_t>::max();
+    std::vector<T>           m_dense;
+    std::vector<Entity>      m_denseEntities;
+    std::vector<std::size_t> m_sparse;
 
 public:
     template<typename... Args>
@@ -21,18 +23,18 @@ public:
     {
         if (e >= m_sparse.size())
         {
-            m_sparse.resize(e + 1, -1);
+            m_sparse.resize(e + 1, TOMBSTONE);
         }
 
         T component{ std::forward<Args>(args)... };
 
-        if (m_sparse[e] != -1)
+        if (m_sparse[e] != TOMBSTONE)
         {
             m_dense[m_sparse[e]] = component;
             return m_dense[m_sparse[e]];
         }
 
-        m_sparse[e] = static_cast<int>(m_dense.size());
+        m_sparse[e] = m_dense.size();
         m_dense.push_back(component);
         m_denseEntities.push_back(e);
         return m_dense.back();
@@ -52,7 +54,7 @@ public:
 
     bool has(Entity e) const
     {
-        return e < m_sparse.size() && m_sparse[e] != -1;
+        return e < m_sparse.size() && m_sparse[e] != TOMBSTONE;
     };
 
     void remove(Entity e)
@@ -60,8 +62,8 @@ public:
         if (!has(e))
             return;
 
-        int indexToRemove = m_sparse[e];
-        int lastIndex     = static_cast<int>(m_dense.size()) - 1;
+        std::size_t indexToRemove = m_sparse[e];
+        std::size_t lastIndex     = m_dense.size() - 1;
         Entity lastEntity = m_denseEntities[lastIndex];
 
         m_dense[indexToRemove] = m_dense[lastIndex];
@@ -69,7 +71,7 @@ public:
 
         m_sparse[lastEntity]  = indexToRemove;
 
-        m_sparse[e] = -1;
+        m_sparse[e] = TOMBSTONE;
 
         m_dense.pop_back();
         m_denseEntities.pop_back();

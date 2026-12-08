@@ -1,4 +1,6 @@
-    #include "Camara2D.hpp"
+#include "Camara2D.hpp"
+#include <glm/gtc/matrix_transform.hpp>
+
 Camara2D::Camara2D(float width, float height)
     : m_width(width), m_height(height), m_pos(0.0f, 0.0f)
 {

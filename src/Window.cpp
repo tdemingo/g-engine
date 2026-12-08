@@ -38,11 +38,11 @@ Window::Window(int width, int height, const std::string& title)
     glfwSwapInterval(1);
 
     glfwSetWindowUserPointer(m_window, this);
-    glfwSetFramebufferSizeCallback(m_window, [](GLFWwindow* win, int width, int height) {
+    glfwSetFramebufferSizeCallback(m_window, [](GLFWwindow* win, int fbWidth, int fbHeight) {
         auto* self = static_cast<Window*>(glfwGetWindowUserPointer(win));
-        self->m_width = width;
-        self->m_height = height;
-        glViewport(0, 0, width, height);
+        self->m_width = fbWidth;
+        self->m_height = fbHeight;
+        glViewport(0, 0, fbWidth, fbHeight);
     });
 
     if (!gladLoadGL(glfwGetProcAddress)) {

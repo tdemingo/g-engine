@@ -1,23 +1,24 @@
- cmake_minimum_required(VERSION 3.16)
+cmake_minimum_required(VERSION 3.28)
 project(g-engine LANGUAGES C CXX)
 
-set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD 26)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
-
+set(CMAKE_CXX_EXTENSIONS OFF)
+set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
-set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_SOURCE_DIR}/bin)
+include(cmake/CompilerWarnings.cmake)
 
 find_package(OpenGL REQUIRED)
 find_package(glfw3 REQUIRED)
 find_package(glm REQUIRED)
 
-# Archivos fuente del proyecto
+add_subdirectory(third_party/glad)
+add_subdirectory(third_party/stb)
+
 add_executable(main
     src/main.cpp
     src/Shader.cpp
-    src/stb_image.cpp
-    src/gl.c
     src/Window.cpp
     src/Texture2D.cpp
     src/SpriteRenderer.cpp
@@ -28,7 +29,16 @@ add_executable(main
 target_include_directories(main PRIVATE ${CMAKE_SOURCE_DIR}/include)
 
 target_link_libraries(main PRIVATE
+    ge_project_options
+    glad
+    stb_image
     OpenGL::GL
     glfw
     glm::glm
+)
+
+add_custom_command(TARGET main POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_directory_if_different
+        ${CMAKE_CURRENT_SOURCE_DIR}/assets
+        $<TARGET_FILE_DIR:main>/assets
 )

@@ -1,4 +1,5 @@
 #include "Texture2D.hpp"
+#include <stb_image.h>
 
 #include <string>
 #include <iostream>

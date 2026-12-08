@@ -1,4 +1,5 @@
 #include "SpriteRenderer.hpp"
+#include <glm/gtc/matrix_transform.hpp>
 
 SpriteRenderer::SpriteRenderer(Shader& shader)
     : m_shader(shader)
@@ -28,10 +29,10 @@ SpriteRenderer::SpriteRenderer(Shader& shader)
     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, m_EBO);
     glBufferData(GL_ELEMENT_ARRAY_BUFFER, sizeof(indices), indices, GL_STATIC_DRAW);
 
-    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 5 * sizeof(float), (void*)0);
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 5 * sizeof(float), nullptr);
     glEnableVertexAttribArray(0);
 
-    glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 5 * sizeof(float), (void*)(3 * sizeof(float)));
+    glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 5 * sizeof(float), reinterpret_cast<const void*>(3 * sizeof(float)));
     glEnableVertexAttribArray(1);
 
     glBindVertexArray(0);
@@ -79,8 +80,8 @@ void SpriteRenderer::drawFrame(
     glm::vec2 pos,
     glm::vec2 size)
 {
-    glm::vec2 uvOffset = { frame.x / texture.getWidth(), frame.y / texture.getHeight() };
-    glm::vec2 uvScale  = { frame.w / texture.getWidth(), frame.h / texture.getHeight() };
+    glm::vec2 uvOffset = { frame.x / static_cast<float>(texture.getWidth()), frame.y / static_cast<float>(texture.getHeight()) };
+    glm::vec2 uvScale  = { frame.w / static_cast<float>(texture.getWidth()), frame.h / static_cast<float>(texture.getHeight()) };
 
     draw(texture, pos, size, uvOffset, uvScale);
 }

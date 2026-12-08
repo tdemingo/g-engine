@@ -2,7 +2,6 @@
 #include <glad/gl.h>
 #include <GLFW/glfw3.h>
 #include <glm/glm.hpp>
-#include <stb_image.h>
 #include <vector>
 #include "Camara2D.hpp"
 #include "Components.hpp"
@@ -28,7 +27,7 @@ int main()
     auto basicShader = Shader("assets/shaders/basic.vert", "assets/shaders/basic.frag");
     SpriteRenderer renderer(basicShader);
 
-    Camara2D cam(w.getWidth(), w.getHeight());
+    Camara2D cam(static_cast<float>(w.getWidth()), static_cast<float>(w.getHeight()));
 
     float speed = 300.0f;
     const float jumpForce = -650.0f;
@@ -73,7 +72,7 @@ int main()
         if (i == -5) tex = &blockLeftTexture;
         else if (i == 14) tex = &blockRightTexture;
 
-        createBlock(i * 64.0f, 568.0f, tex);
+        createBlock(static_cast<float>(i) * 64.0f, 568.0f, tex);
     }
 
     createBlock(256.0f, 504.0f, &blockMiddleTexture);
@@ -98,7 +97,7 @@ int main()
     while(!w.shouldClose())
     {
         double currentFrameTime = w.getTime();
-        float deltaTime = (float)(currentFrameTime - lastFrameTime);
+        float deltaTime = static_cast<float>(currentFrameTime - lastFrameTime);
         lastFrameTime = currentFrameTime;
         if (deltaTime > MAX_DELTA)
             deltaTime = MAX_DELTA;
@@ -148,7 +147,7 @@ int main()
         {
             playerSprite.flipX = moveX;
             playerAnim.timer += deltaTime;
-            playerAnim.walkStep = (int)(playerAnim.timer / playerAnim.speed) % 2;
+            playerAnim.walkStep = static_cast<int>(playerAnim.timer / playerAnim.speed) % 2;
         }
         else
         {

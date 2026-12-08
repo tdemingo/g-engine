@@ -1,7 +1,6 @@
 #pragma once
 
 #include <glad/gl.h>
-#include <stb_image.h>
 
 #include <string>
 
