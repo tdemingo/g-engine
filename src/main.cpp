@@ -12,10 +12,17 @@
 #include "Texture2D.hpp"
 #include "Window.hpp"
 
+#include <ge/core/Assert.hpp>
+#include <ge/core/Containers.hpp>
+
 int main()
 {
     Window w(800, 600, "OpenGL Test");
     if (!w.isValid()) return 1;
+
+    ge::log::info("g-engine core listo! Ventana {}x{}", 800, 600);
+    GE_ASSERT(1 + 1 == 2, "La matematica funciona");
+    ge::log::info("std::hive disponible: {}", GE_HAS_STD_HIVE);
 
     glClearColor(0.1f, 0.2f, 0.3f, 1.0f);
 

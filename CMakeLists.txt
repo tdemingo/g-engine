@@ -15,6 +15,7 @@ find_package(glm REQUIRED)
 
 add_subdirectory(third_party/glad)
 add_subdirectory(third_party/stb)
+add_subdirectory(engine/core)
 
 add_executable(main
     src/main.cpp
@@ -30,6 +31,7 @@ target_include_directories(main PRIVATE ${CMAKE_SOURCE_DIR}/include)
 
 target_link_libraries(main PRIVATE
     ge_project_options
+    g_engine::core
     glad
     stb_image
     OpenGL::GL
