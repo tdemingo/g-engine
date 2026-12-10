@@ -1,5 +1,6 @@
 add_library(ge_core STATIC
     src/Time.cpp
+    src/FileSystem.cpp
 )
 add_library(g_engine::core ALIAS ge_core)
 

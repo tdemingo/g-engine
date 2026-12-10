@@ -14,6 +14,8 @@
 
 #include <ge/core/Assert.hpp>
 #include <ge/core/Containers.hpp>
+#include <ge/core/FileSystem.hpp>
+#include <ge/core/Time.hpp>
 
 int main()
 {
@@ -23,6 +25,19 @@ int main()
     ge::log::info("g-engine core listo! Ventana {}x{}", 800, 600);
     GE_ASSERT(1 + 1 == 2, "La matematica funciona");
     ge::log::info("std::hive disponible: {}", GE_HAS_STD_HIVE);
+    ge::log::info("Tag embebido (#embed): {}", ge::fs::embeddedEngineTag());
+
+    if (auto res = ge::fs::readText("no_existe.txt"); !res) {
+        ge::log::warn("Esperado fallo controlado: {}", res.error().message);
+    }
+
+    ge::FixedTimestep ts(1.0 / 60.0);
+    int steps = 0;
+    for (int i = 0; i < 100; ++i) { // 100 frames de 10ms = 1.0 segundo exacto
+        ts.accumulate(0.01);
+        while (ts.consumeStep()) { ++steps; }
+    }
+    ge::log::info("Pasos en 1.0s a 60Hz: {} (esperado: 60)", steps);
 
     glClearColor(0.1f, 0.2f, 0.3f, 1.0f);
 
