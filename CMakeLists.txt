@@ -16,6 +16,7 @@ find_package(glm REQUIRED)
 add_subdirectory(third_party/glad)
 add_subdirectory(third_party/stb)
 add_subdirectory(engine/core)
+add_subdirectory(engine/ecs)
 
 add_executable(main
     src/main.cpp
@@ -44,3 +45,6 @@ add_custom_command(TARGET main POST_BUILD
         ${CMAKE_CURRENT_SOURCE_DIR}/assets
         $<TARGET_FILE_DIR:main>/assets
 )
+
+enable_testing()
+add_subdirectory(tests)
