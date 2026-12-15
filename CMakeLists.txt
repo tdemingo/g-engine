@@ -33,6 +33,7 @@ target_include_directories(main PRIVATE ${CMAKE_SOURCE_DIR}/include)
 target_link_libraries(main PRIVATE
     ge_project_options
     g_engine::core
+    g_engine::ecs
     glad
     stb_image
     OpenGL::GL

@@ -1,11 +1,9 @@
-#include <iostream>
 #include <glad/gl.h>
 #include <GLFW/glfw3.h>
 #include <glm/glm.hpp>
 #include <vector>
 #include "Camara2D.hpp"
 #include "Components.hpp"
-#include "ECS.hpp"
 #include "Physics.hpp"
 #include "Shader.hpp"
 #include "SpriteRenderer.hpp"
@@ -16,6 +14,9 @@
 #include <ge/core/Containers.hpp>
 #include <ge/core/FileSystem.hpp>
 #include <ge/core/Time.hpp>
+#include <ge/core/Log.hpp>
+#include <ge/core/Time.hpp>
+#include <ge/ecs/World.hpp>
 
 int main()
 {
@@ -44,7 +45,7 @@ int main()
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
-    Registry reg;
+    ge::ecs::World world;
 
     auto basicShader = Shader("assets/shaders/basic.vert", "assets/shaders/basic.frag");
     SpriteRenderer renderer(basicShader);
@@ -68,24 +69,27 @@ int main()
     SpriteFrame frameWalkA = { 258.0f, 258.0f, 128.0f, 128.0f };
     SpriteFrame frameWalkB = { 387.0f, 258.0f, 128.0f, 128.0f };
 
-    Entity player = reg.createEntity();
+    auto player = world.createEntity();
     BoxCollider playerCollider = { {64.0f, 76.0f}, {0.0f, 12.0f} };
-    reg.add<Transform>(player, 400.0f, 300.0f, 100.0f, 100.0f);
-    reg.add<Sprite>(player, &characterTexture, frameIdle, true);
-    reg.add<Collider>(player, playerCollider, false);
-    reg.add<RigidBody>(player);
-    reg.add<Animation>(player, frameIdle, frameJump, frameWalkA, frameWalkB);
+    world.add<Transform>(player, 400.0f, 300.0f, 100.0f, 100.0f);
+    world.add<Sprite>(player, &characterTexture, frameIdle, true);
+    world.add<Collider>(player, playerCollider, false);
+    world.add<RigidBody>(player);
+    world.add<Animation>(player, frameIdle, frameJump, frameWalkA, frameWalkB);
 
-    Entity coin = reg.createEntity();
-    reg.add<Transform>(coin, 600.0f, 450.0f, 48.0f, 48.0f);
-    reg.add<Sprite>(coin, &coinTexture);
-    reg.add<Collider>(coin, 40.0f, 40.0f, false);
+    auto coin = world.createEntity();
+    world.add<Transform>(coin, 600.0f, 450.0f, 48.0f, 48.0f);
+    world.add<Sprite>(coin, &coinTexture);
+    world.add<Collider>(coin, 40.0f, 40.0f, false);
+    world.add<CoinTag>(coin);
+
+
 
     auto createBlock = [&](float x, float y, Texture2D* tex) {
-        Entity b = reg.createEntity();
-        reg.add<Transform>(b, x, y, 64.0f, 64.0f);
-        reg.add<Sprite>(b, tex);
-        reg.add<Collider>(b, 64.0f, 64.0f, true);
+        auto b = world.createEntity();
+        world.add<Transform>(b, x, y, 64.0f, 64.0f);
+        world.add<Sprite>(b, tex);
+        world.add<Collider>(b, 64.0f, 64.0f, true);
     };
 
     for(int i = -5; i < 15; i++)
@@ -104,87 +108,97 @@ int main()
     createBlock(576.0f, 350.0f, &blockRightTexture);
 
     std::vector<AABB> solidBoxes;
-    for (Entity e : reg.view<Collider, Transform>())
+    for (auto [_, col, trans] : world.view<Collider, Transform>())
     {
-        auto& col   = reg.get<Collider>(e);
-        auto& trans = reg.get<Transform>(e);
-        if (col.isSolid)
+        if(col.isSolid)
         {
             solidBoxes.push_back(col.box.getAABB(trans.pos));
         }
     }
 
-    double lastFrameTime = w.getTime();
-    const float MAX_DELTA = 0.05f;
+    ge::HighResClock clock;
+    ge::FixedTimestep timestep(1.0 / 60.0);
+
     while(!w.shouldClose())
     {
-        double currentFrameTime = w.getTime();
-        float deltaTime = static_cast<float>(currentFrameTime - lastFrameTime);
-        lastFrameTime = currentFrameTime;
-        if (deltaTime > MAX_DELTA)
-            deltaTime = MAX_DELTA;
-
+        const ge::f64 frameTime = clock.tick();
+        timestep.accumulate(frameTime);
 
         w.pollEvents();
-
         if(w.keyIsPressed(GLFW_KEY_ESCAPE))
+        {
             w.setShouldClose(true);
-
-        auto& playerRB = reg.get<RigidBody>(player);
-        auto& playerTrans = reg.get<Transform>(player);
-        auto& playerCol = reg.get<Collider>(player);
+        }
 
         float moveX = 0.0f;
         if(w.keyIsPressed(GLFW_KEY_A)) moveX -= 1.0f;
         if(w.keyIsPressed(GLFW_KEY_D)) moveX += 1.0f;
+        const bool jumpHeld = w.keyIsPressed(GLFW_KEY_SPACE);
 
-        if (w.keyIsPressed(GLFW_KEY_SPACE) && playerRB.isGrounded)
+        while (timestep.consumeStep())
         {
-            playerRB.vel.y = jumpForce;
-            playerRB.isGrounded = false;
-        }
+            const float dt = timestep.fixedDeltaF32();
 
-        glClear(GL_COLOR_BUFFER_BIT);
+            auto& playerRB    = world.get<RigidBody>(player);
+            auto& playerTrans = world.get<Transform>(player);
+            auto& playerCol   = world.get<Collider>(player);
 
-        playerRB.vel.x = moveX * speed;
-        playerRB.vel.y += playerRB.gravity * deltaTime;
-
-        playerRB.isGrounded = Physics::moveAndSlide(playerTrans.pos, playerRB.vel, playerCol.box, solidBoxes, deltaTime);
-
-        if (reg.has<Collider>(coin))
-        {
-            auto& coinTrans = reg.get<Transform>(coin);
-            auto& coinCol   = reg.get<Collider>(coin);
-
-            if (Physics::checkOverlap(playerCol.box.getAABB(playerTrans.pos), coinCol.box.getAABB(coinTrans.pos)))
+            if (jumpHeld && playerRB.isGrounded)
             {
-                reg.destroyEntity(coin);
-                std::cout << "Moneda recogida!" << std::endl;
+                playerRB.vel.y      = jumpForce;
+                playerRB.isGrounded = false;
+            }
+
+            playerRB.vel.x = moveX * speed;
+            playerRB.vel.y += playerRB.gravity * dt;
+            playerRB.isGrounded = Physics::moveAndSlide(
+                playerTrans.pos, playerRB.vel, playerCol.box, solidBoxes, dt
+            );
+
+            const AABB playerBox = playerCol.box.getAABB(playerTrans.pos);
+            for (auto [coinEntity, _, coinTrans, coinCol] : world.view<CoinTag, Transform, Collider>())
+            {
+                if(Physics::checkOverlap(playerBox, coinCol.box.getAABB(coinTrans.pos)))
+                {
+                    world.destroyEntity(coinEntity);
+                    ge::log::info("Moneda recogida! (index={}, gen={})", coinEntity.index(), coinEntity.generation());                    
+                }
+            }
+            world.flush();
+
+            auto& playerSprite = world.get<Sprite>(player);
+            auto& playerAnim   = world.get<Animation>(player);
+            if (moveX != 0.0f)
+            {
+                playerSprite.flipX  = moveX;
+                playerAnim.timer   += dt;
+                playerAnim.walkStep = static_cast<int>(playerAnim.timer / playerAnim.speed) % 2;
+            }
+            else
+            {
+                playerAnim.timer    = 0.0f;
+                playerAnim.walkStep = 0;
+            }
+
+            if (!playerRB.isGrounded)
+            {
+                playerSprite.frame = playerAnim.frameJump;
+            }
+            else if (moveX != 0.0f)
+            {
+                playerSprite.frame = (playerAnim.walkStep == 0) 
+                    ? playerAnim.frameWalkA 
+                    : playerAnim.frameWalkB;
+            }
+            else
+            {
+                playerSprite.frame = playerAnim.frameIdle;
             }
         }
 
-        auto& playerSprite = reg.get<Sprite>(player);
-        auto& playerAnim   = reg.get<Animation>(player);
-        if (moveX != 0.0f)
-        {
-            playerSprite.flipX = moveX;
-            playerAnim.timer += deltaTime;
-            playerAnim.walkStep = static_cast<int>(playerAnim.timer / playerAnim.speed) % 2;
-        }
-        else
-        {
-            playerAnim.timer = 0.0f;
-            playerAnim.walkStep = 0;
-        }
-
-        if (!playerRB.isGrounded)
-            playerSprite.frame = playerAnim.frameJump;
-        else if (moveX != 0)
-            playerSprite.frame = (playerAnim.walkStep == 0) ? playerAnim.frameWalkA : playerAnim.frameWalkB;
-        else
-            playerSprite.frame = playerAnim.frameIdle;
-
         // Drawing
+        glClear(GL_COLOR_BUFFER_BIT);
+        const auto& playerTrans = world.get<Transform>(player);
         cam.setCenter({playerTrans.pos.x, 486.0f});
         renderer.begin(cam.getProjection());
 
@@ -204,15 +218,18 @@ int main()
 
         renderer.begin(cam.getViewProjection());
 
-        for(Entity e: reg.view<Sprite, Transform>())
+        for(auto [_, sprite, trans] : world.view<Sprite, Transform>())
         {
-            auto& sprite = reg.get<Sprite>(e);
-            auto& trans = reg.get<Transform>(e);
-
-            if(sprite.useFrame)
-                renderer.drawFrame(*sprite.texture, sprite.frame, trans.pos, { trans.size.x * sprite.flipX, trans.size.y });
+            if (sprite.useFrame)
+            {
+                renderer.drawFrame(*sprite.texture, sprite.frame, trans.pos,
+                {trans.size.x * sprite.flipX, trans.size.y}
+                );
+            }
             else
+            {
                 renderer.draw(*sprite.texture, trans.pos, trans.size);
+            }
         }
 
         w.swapBuffers();

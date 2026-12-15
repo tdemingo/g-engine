@@ -6,7 +6,10 @@
 #include <ge/ecs/EntityManager.hpp>
 #include <ge/ecs/IComponentPool.hpp>
 #include <ge/ecs/SparsePool.hpp>
+#include <ge/ecs/View.hpp>
+#include <ge/ecs/CommandBuffer.hpp>
 
+#include <concepts>
 #include <memory>
 #include <type_traits>
 #include <utility>
@@ -48,6 +51,7 @@ namespace ge::ecs
             GE_ASSERT(isAlive(e), "Cannot get component from a dead or null entity");
             auto* pool = findPool<T>();
             GE_ASSERT(pool != nullptr, "Component pool does not exist in World");
+            [[assume(pool != nullptr)]];
             return pool->get(e);
         }
 
@@ -59,6 +63,12 @@ namespace ge::ecs
             if (auto* pool = findPool<T>(); pool != nullptr) {
                 pool->remove(e);
             }
+        }
+
+        template <typename... Ts>
+        [[nodiscard]] View<std::remove_cvref_t<Ts>...> view() noexcept
+        {
+            return View<std::remove_cvref_t<Ts>...>{findPool<Ts>()...};
         }
 
         template <typename... Ts, typename Func>
@@ -79,7 +89,7 @@ namespace ge::ecs
                 auto&       comps = pool->data();
                 for (usize i = 0; i < comps.size(); ++i)
                 {
-                    fn(ents[i], comps[i]);
+                    invokeEach(fn, ents[i], comps[i]);
                 }
             }
             else
@@ -109,7 +119,7 @@ namespace ge::ecs
                     {
                         if((pools->has(e) && ...))
                         {
-                            fn(e, pools->get(e)...);
+                            invokeEach(fn, e, pools->get(e)...);
                         }
                     }
                 };
@@ -117,6 +127,13 @@ namespace ge::ecs
                 runWithPools(findPool<Ts>()...);
             }
         }
+
+        void destroyDeferred(Entity e) { m_commands.destroyEntity(e); }
+
+        template <typename Func>
+        void defer(Func&& action) { m_commands.defer(std::forward<Func>(action)); }
+
+        void flush() { m_commands.flush(*this); }
 
     private:
         template <typename T>
@@ -160,8 +177,24 @@ namespace ge::ecs
             return static_cast<const SparsePool<CleanT>*>(m_pools[typeId].get());
         }
 
+        template <typename Func, typename... Comps>
+        static void invokeEach(Func& fn, Entity e, Comps&... comps)
+        {
+            if constexpr ( std::invocable<Func&, Entity, Comps&...>)
+            {
+                fn(e, comps...);
+            }
+            else
+            {
+                static_assert(std::invocable<Func&, Comps&...>,
+                    "Callback must accept (Entity, Ts&...) or (Ts&...)");
+                fn(comps...);
+            }
+        }
+
         EntityManager                                  m_entities;
         std::vector<std::unique_ptr<IComponentPool>>   m_pools;
+        CommandBuffer m_commands;
     };
 
 }

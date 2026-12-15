@@ -3,7 +3,6 @@
 #include "Physics.hpp"
 #include "SpriteRenderer.hpp"
 #include "Texture2D.hpp"
-#include "ECS.hpp"
 #include <glm/glm.hpp>
 
 struct Transform
@@ -52,10 +51,4 @@ struct Animation
     int walkStep = 0;
 };
 
-using Registry = RegistryImpl<
-    Transform,
-    Sprite,
-    Collider,
-    RigidBody,
-    Animation
->;
+struct CoinTag {};

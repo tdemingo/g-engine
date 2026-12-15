@@ -36,4 +36,19 @@ namespace ge::ecs
         return m_entities.aliveCount();
     }
 
+    void CommandBuffer::flush(World& world)
+    {
+        for (auto& action : m_actions)
+        {
+            action(world);
+        }
+        m_actions.clear();
+        
+        for (const Entity e: m_toDestroy)
+        {
+            world.destroyEntity(e);
+        }
+        m_toDestroy.clear();
+    }
+
 }

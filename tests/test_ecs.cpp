@@ -150,11 +150,34 @@ bool testCommandBufferDeferred() {
 
 }
 
+bool testViewAndBuiltinDeferred() {
+    ge::ecs::World world;
+    for (ge::i32 i = 0; i < 6; ++i) {
+        const auto e = world.createEntity();
+        world.add<Coin>(e, i);
+    }
+
+    ge::i32 sum = 0;
+    for (auto [e, coin] : world.view<Coin>()) {
+        sum += coin.value;
+        if (coin.value % 2 == 0) {
+            world.destroyDeferred(e);
+        }
+    }
+    GE_CHECK(sum == 15);
+    GE_CHECK(world.aliveCount() == 6u);
+
+    world.flush();
+    GE_CHECK(world.aliveCount() == 3u);
+    return true;
+}
+
 int main() {
-    if (!testGenerationRecycling())   { return 1; }
-    if (!testMoveOnlySwapAndPop())    { return 1; }
-    if (!testSmallestPoolPivot())     { return 1; }
-    if (!testCommandBufferDeferred()) { return 1; }
+    if (!testGenerationRecycling())    { return 1; }
+    if (!testMoveOnlySwapAndPop())     { return 1; }
+    if (!testSmallestPoolPivot())      { return 1; }
+    if (!testCommandBufferDeferred())  { return 1; }
+    if (!testViewAndBuiltinDeferred()) { return 1; }
 
     ge::log::info("All ge::ecs headless tests passed!");
     return 0;
