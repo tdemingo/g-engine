@@ -17,7 +17,7 @@ struct WindowDesc
 {
     std::string title     = "g-engine";
     i32         width     = 1280;
-    i32         heigth    = 720;
+    i32         height    = 720;
     bool        vsync     = true;
     bool        resizable = true;
 };
@@ -73,7 +73,7 @@ private:
     i32         m_logicalHeight = 0;
     i32         m_fbWidth       = 0;
     i32         m_fbHeight      = 0;
-    bool        m_vsync         = 0;
+    bool        m_vsync         = true;
     CursorMode  m_cursorMode    = CursorMode::Normal;
     Input*      m_attachedInput = nullptr;
 };

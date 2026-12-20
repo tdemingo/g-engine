@@ -3,7 +3,7 @@
 
 #include <ge/core/Log.hpp>
 
-#define GLFW_INCLUD_NONE
+#define GLFW_INCLUDE_NONE
 #include <GLFW/glfw3.h>
 
 #include <format>
@@ -49,7 +49,7 @@ Result<Window> Window::create(const WindowDesc& desc)
 #endif
 
     GLFWwindow* rawWindow = glfwCreateWindow(
-        desc.width, desc.heigth, desc.title.c_str(), nullptr, nullptr);
+        desc.width, desc.height, desc.title.c_str(), nullptr, nullptr);
 
     if (rawWindow == nullptr)
     {
@@ -116,6 +116,7 @@ Window& Window::operator=(Window&& other) noexcept {
         m_vsync         = other.m_vsync;
         m_cursorMode    = other.m_cursorMode;
         m_attachedInput = std::exchange(other.m_attachedInput, nullptr);
+        if (m_attachedInput != nullptr) { m_attachedInput->onWindowMoved(this); }
         if (m_window != nullptr) {
             glfwSetWindowUserPointer(m_window, this);
         }

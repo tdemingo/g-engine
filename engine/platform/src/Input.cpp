@@ -146,6 +146,7 @@ Input::Input(Window& window) noexcept
 {
     m_window->attachInput(this);
     bindCallbacks();
+    pollGamepads();
 }
 
 Input::~Input()

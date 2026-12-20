@@ -37,6 +37,10 @@ public:
     [[nodiscard]] bool isMousePressed(MouseButton button) const noexcept;
     [[nodiscard]] bool isMouseReleased(MouseButton button) const noexcept;
 
+    [[nodiscard]] glm::vec2 mousePosition() const noexcept { return m_mousePos; }
+    [[nodiscard]] glm::vec2 mouseDelta() const noexcept { return m_mouseDelta; }
+    [[nodiscard]] glm::vec2 scrollDelta() const noexcept { return m_scrollDelta; }
+
     void setCursorMode(CursorMode mode) noexcept;
     [[nodiscard]] CursorMode cursorMode() const noexcept;
 
