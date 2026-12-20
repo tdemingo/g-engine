@@ -17,6 +17,7 @@ add_subdirectory(third_party/glad)
 add_subdirectory(third_party/stb)
 add_subdirectory(engine/core)
 add_subdirectory(engine/ecs)
+add_subdirectory(engine/platform)
 
 add_executable(main
     src/main.cpp
