@@ -1,5 +1,4 @@
 #include <glad/gl.h>
-#include <GLFW/glfw3.h>
 #include <glm/glm.hpp>
 #include <vector>
 #include "Camara2D.hpp"
@@ -8,7 +7,6 @@
 #include "Shader.hpp"
 #include "SpriteRenderer.hpp"
 #include "Texture2D.hpp"
-#include "Window.hpp"
 
 #include <ge/core/Assert.hpp>
 #include <ge/core/Containers.hpp>
@@ -17,31 +15,56 @@
 #include <ge/core/Log.hpp>
 #include <ge/core/Time.hpp>
 #include <ge/ecs/World.hpp>
+#include <ge/platform/Input.hpp>
+#include <ge/platform/ActionMap.hpp>
+#include <ge/platform/Window.hpp>
+#include <algorithm>
+
+enum class PlayerAction : ge::u8
+{
+    MoveX = 0,
+    Jump,
+    Quit,
+    Count
+};
 
 int main()
 {
-    Window w(800, 600, "OpenGL Test");
-    if (!w.isValid()) return 1;
-
-    ge::log::info("g-engine core listo! Ventana {}x{}", 800, 600);
-    GE_ASSERT(1 + 1 == 2, "La matematica funciona");
-    ge::log::info("std::hive disponible: {}", GE_HAS_STD_HIVE);
-    ge::log::info("Tag embebido (#embed): {}", ge::fs::embeddedEngineTag());
-
-    if (auto res = ge::fs::readText("no_existe.txt"); !res) {
-        ge::log::warn("Esperado fallo controlado: {}", res.error().message);
+    auto winResult = ge::platform::Window::create({
+        .title  = "g-engine 2D Prototype",
+        .width  = 800,
+        .height = 600
+    });
+    if (!winResult)
+    {
+        ge::log::error("{}", winResult.error().message);
+        return 1;
     }
 
-    ge::FixedTimestep ts(1.0 / 60.0);
-    int steps = 0;
-    for (int i = 0; i < 100; ++i) { // 100 frames de 10ms = 1.0 segundo exacto
-        ts.accumulate(0.01);
-        while (ts.consumeStep()) { ++steps; }
+    ge::platform::Window window = std::move(*winResult);
+    ge::platform::Input  input(window);
+
+    using ge::platform::GamepadAxis;
+    using ge::platform::GamepadButton;
+    using ge::platform::Key;
+
+    ge::platform::ActionMap<PlayerAction> actions;
+    actions.bindAxis(PlayerAction::MoveX, Key::A, Key::D);
+    actions.bindAxis(PlayerAction::MoveX, Key::Left, Key::Right);
+    actions.bindAxis(PlayerAction::MoveX, GamepadAxis::LeftX);
+
+    actions.bindButton(PlayerAction::Jump, Key::Space);
+    actions.bindButton(PlayerAction::Jump, GamepadButton::South);
+
+    actions.bindButton(PlayerAction::Quit, Key::Escape);
+
+    if (!gladLoadGL(ge::platform::Window::getGlProcAddress)) {
+        ge::log::error("Failed to initialize GLAD");
+        return 1;
     }
-    ge::log::info("Pasos en 1.0s a 60Hz: {} (esperado: 60)", steps);
+    glViewport(0, 0, window.framebufferWidth(), window.framebufferHeight());
 
     glClearColor(0.1f, 0.2f, 0.3f, 1.0f);
-
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
@@ -49,10 +72,9 @@ int main()
 
     auto basicShader = Shader("assets/shaders/basic.vert", "assets/shaders/basic.frag");
     SpriteRenderer renderer(basicShader);
+    Camara2D cam(static_cast<float>(window.width()), static_cast<float>(window.height()));
 
-    Camara2D cam(static_cast<float>(w.getWidth()), static_cast<float>(w.getHeight()));
-
-    float speed = 300.0f;
+    float speed           = 300.0f;
     const float jumpForce = -650.0f;
 
     auto bgCloudsTexture    = Texture2D("assets/textures/background_clouds.png", GL_REPEAT);
@@ -100,9 +122,7 @@ int main()
 
         createBlock(static_cast<float>(i) * 64.0f, 568.0f, tex);
     }
-
     createBlock(256.0f, 504.0f, &blockMiddleTexture);
-
     createBlock(448.0f, 350.0f, &blockLeftTexture);
     createBlock(512.0f, 350.0f, &blockMiddleTexture);
     createBlock(576.0f, 350.0f, &blockRightTexture);
@@ -119,21 +139,19 @@ int main()
     ge::HighResClock clock;
     ge::FixedTimestep timestep(1.0 / 60.0);
 
-    while(!w.shouldClose())
+    while(!window.shouldClose())
     {
-        const ge::f64 frameTime = clock.tick();
-        timestep.accumulate(frameTime);
+        timestep.accumulate(clock.tick());
 
-        w.pollEvents();
-        if(w.keyIsPressed(GLFW_KEY_ESCAPE))
+        window.pollEvents();
+        actions.poll(input);
+
+        if(actions.consumePressed(PlayerAction::Quit))
         {
-            w.setShouldClose(true);
+            window.setShouldClose(true);
         }
 
-        float moveX = 0.0f;
-        if(w.keyIsPressed(GLFW_KEY_A)) moveX -= 1.0f;
-        if(w.keyIsPressed(GLFW_KEY_D)) moveX += 1.0f;
-        const bool jumpHeld = w.keyIsPressed(GLFW_KEY_SPACE);
+        const float moveX = actions.axis(PlayerAction::MoveX);
 
         while (timestep.consumeStep())
         {
@@ -143,7 +161,7 @@ int main()
             auto& playerTrans = world.get<Transform>(player);
             auto& playerCol   = world.get<Collider>(player);
 
-            if (jumpHeld && playerRB.isGrounded)
+            if(playerRB.isGrounded && actions.consumePressed(PlayerAction::Jump))
             {
                 playerRB.vel.y      = jumpForce;
                 playerRB.isGrounded = false;
@@ -160,7 +178,7 @@ int main()
             {
                 if(Physics::checkOverlap(playerBox, coinCol.box.getAABB(coinTrans.pos)))
                 {
-                    world.destroyEntity(coinEntity);
+                    world.destroyDeferred(coinEntity);
                     ge::log::info("Moneda recogida! (index={}, gen={})", coinEntity.index(), coinEntity.generation());                    
                 }
             }
@@ -170,7 +188,7 @@ int main()
             auto& playerAnim   = world.get<Animation>(player);
             if (moveX != 0.0f)
             {
-                playerSprite.flipX  = moveX;
+                playerSprite.flipX  = (moveX < 0.0f) ? -1.0f : 1.0f;
                 playerAnim.timer   += dt;
                 playerAnim.walkStep = static_cast<int>(playerAnim.timer / playerAnim.speed) % 2;
             }
@@ -194,45 +212,51 @@ int main()
             {
                 playerSprite.frame = playerAnim.frameIdle;
             }
+
+            actions.decayBuffers(dt);
         }
 
-        // Drawing
-        glClear(GL_COLOR_BUFFER_BIT);
-        const auto& playerTrans = world.get<Transform>(player);
-        cam.setCenter({playerTrans.pos.x, 486.0f});
-        renderer.begin(cam.getProjection());
-
-        // Background
-        const float bgTileSize = 300.0f;
-        renderer.draw(bgCloudsTexture,
-                      {400.0f, 150.0f},
-                      {800.0f, bgTileSize},
-                      {(cam.getPosition().x * 0.1f) / bgTileSize, 0.0f},
-                      {800.0f / bgTileSize, 1.0f});
-
-        renderer.draw(bgTreesTexture,
-                      {400.0f, 450.0f},
-                      {800.0f, bgTileSize},
-                      {(cam.getPosition().x * 0.25f) / bgTileSize, 0.0f},
-                      {800.0f / bgTileSize, 1.0f});
-
-        renderer.begin(cam.getViewProjection());
-
-        for(auto [_, sprite, trans] : world.view<Sprite, Transform>())
+        if (!window.isMinimized())
         {
-            if (sprite.useFrame)
+            glViewport(0, 0, window.framebufferWidth(), window.framebufferHeight());
+            // Drawing
+            glClear(GL_COLOR_BUFFER_BIT);
+            const auto& playerTrans = world.get<Transform>(player);
+            cam.setCenter({playerTrans.pos.x, 486.0f});
+            renderer.begin(cam.getProjection());
+
+            // Background
+            const float bgTileSize = 300.0f;
+            renderer.draw(bgCloudsTexture,
+                        {400.0f, 150.0f},
+                        {800.0f, bgTileSize},
+                        {(cam.getPosition().x * 0.1f) / bgTileSize, 0.0f},
+                        {800.0f / bgTileSize, 1.0f});
+
+            renderer.draw(bgTreesTexture,
+                        {400.0f, 450.0f},
+                        {800.0f, bgTileSize},
+                        {(cam.getPosition().x * 0.25f) / bgTileSize, 0.0f},
+                        {800.0f / bgTileSize, 1.0f});
+
+            renderer.begin(cam.getViewProjection());
+
+            for(auto [_, sprite, trans] : world.view<Sprite, Transform>())
             {
-                renderer.drawFrame(*sprite.texture, sprite.frame, trans.pos,
-                {trans.size.x * sprite.flipX, trans.size.y}
-                );
-            }
-            else
-            {
-                renderer.draw(*sprite.texture, trans.pos, trans.size);
+                if (sprite.useFrame)
+                {
+                    renderer.drawFrame(*sprite.texture, sprite.frame, trans.pos,
+                    {trans.size.x * sprite.flipX, trans.size.y}
+                    );
+                }
+                else
+                {
+                    renderer.draw(*sprite.texture, trans.pos, trans.size);
+                }
             }
         }
 
-        w.swapBuffers();
+        window.swapBuffers();
     }
 
     basicShader.Unbind();

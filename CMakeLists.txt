@@ -22,7 +22,6 @@ add_subdirectory(engine/platform)
 add_executable(main
     src/main.cpp
     src/Shader.cpp
-    src/Window.cpp
     src/Texture2D.cpp
     src/SpriteRenderer.cpp
     src/Camara2D.cpp
@@ -35,10 +34,10 @@ target_link_libraries(main PRIVATE
     ge_project_options
     g_engine::core
     g_engine::ecs
+    g_engine::platform
     glad
     stb_image
     OpenGL::GL
-    glfw
     glm::glm
 )
 
